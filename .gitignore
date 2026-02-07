@@ -5,7 +5,6 @@ raytrace
 
 # Output files
 *.bin
-*.png
 
 # Python
 __pycache__/
