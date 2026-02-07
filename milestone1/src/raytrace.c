@@ -16,8 +16,8 @@ const double CY = 12.0;
 const double CZ = 0.0;
 const double R = 6.0;
 
-const int N_GRID = 1000;
-const long N_RAYS = 1000000000L;
+#define N_GRID 1000
+#define N_RAYS 1000000000L
 
 static double G[N_GRID][N_GRID];
 

@@ -11,7 +11,7 @@ $(TARGET): $(SRC)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 clean:
-	rm -f $(TARGET) *.bin *.png
+	rm -f $(TARGET) *.bin
 
 run: $(TARGET)
 	./$(TARGET)

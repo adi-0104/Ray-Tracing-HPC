@@ -1,0 +1,7 @@
+Description,Value
+PRNG,xorshifting64
+Language,C
+Compiler Options,gcc -O3 -march=native -ffast-math -lm
+Number of Rejected Rays,6464320284
+Caslake - Serial time to Solution (seconds),350.75
+Other machine - Serial time to Solution (seconds),284.63
