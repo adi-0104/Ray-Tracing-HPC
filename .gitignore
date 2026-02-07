@@ -1,0 +1,28 @@
+# Build artifacts
+raytrace
+*.o
+*.d
+
+# Output files
+*.bin
+*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.python-version
+
+# uv
+uv.lock
+
+# Editor
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
