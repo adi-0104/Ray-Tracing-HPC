@@ -31,7 +31,7 @@ void prng_seed(uint64_t seed)
 
 double prng_double(void)
 {
-    // Three xorshift operations using shifts: 13, 7, 17/12,25,27
+    // Three xorshift64 operations using shifts: 13, 7, 17
     prng_state ^= (prng_state << 13);
     prng_state ^= (prng_state >> 7);
     prng_state ^= (prng_state << 17);
@@ -62,22 +62,30 @@ long raytrace(void) {
     double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
     // double n_mag;
     int gcoord_i, gcoord_j;
+    const double invR = 1.0 / R;
+    const double grid_scale = (double)(N_GRID - 1) / (2.0 * WMAX);
     for (long n = 0; n < N_RAYS; n++) {
         
         // Rejection loop: keep sampling until we get a valid ray
+        // TODO: use break/continur to reduce invalid checks 
         do {
             sample_direction(&vx, &vy, &vz);
+            rejected++;
             
-            //window intersection
+            //window intersection check
             wx = (WY / vy) * vx;
             wz = (WY / vy) * vz;
+            if (fabs(wx) > WMAX || fabs(wz) > WMAX) continue;
 
-            rejected++;  // count this attempt
-            
+            // sphere hit check
             vdotc = vx*CX + vy*CY + vz*CZ;
             disc = vdotc*vdotc + R*R - cdotc;
+            if(disc < 0) continue;
 
-        } while (fabs(wx) > WMAX || fabs(wz) > WMAX || disc < 0);
+            // success
+            break;
+
+        } while (1);
 
         rejected--;
 
@@ -91,9 +99,9 @@ long raytrace(void) {
         nz = iz - CZ;
         // n_mag = sqrt(nx*nx + ny*ny + nz*nz);
         // C - I = R
-        nx = nx/R;
-        ny = ny/R;
-        nz = nz/R;
+        nx = nx * invR;
+        ny = ny * invR;
+        nz = nz * invR;
 
         sx = LX - ix;
         sy = LY - iy;
@@ -109,8 +117,9 @@ long raytrace(void) {
 
         // interpolate w coordinates in G
         // sscale -2,2 to 0,999
-        gcoord_i = (int)((wx + WMAX) / (2.0 * WMAX) * (N_GRID -1));
-        gcoord_j = (int)((wz + WMAX) / (2.0 * WMAX) * (N_GRID -1));
+        // gcoord_i = (int)((wx + WMAX) / (2.0 * WMAX) * (N_GRID -1));
+        gcoord_i = (int)((wx + WMAX) * grid_scale);
+        gcoord_j = (int)((wz + WMAX) * grid_scale);
         G[gcoord_i][gcoord_j] += b;
         
 
@@ -142,15 +151,6 @@ int main(void)
     printf("Ray Tracing: %ld rays, %dx%d grid\n", N_RAYS, N_GRID, N_GRID);
 
     prng_seed(123456789ULL);
-    
-    // for (int i = 0; i < 5; i++) {
-    //     double vx, vy, vz;
-    //     sample_direction(&vx, &vy, &vz);
-    //     double norm = sqrt(vx*vx + vy*vy + vz*vz);
-    //     printf("V = (%7.4f, %7.4f, %7.4f)  norm = %.10f  vy>0? %s\n",
-    //             vx, vy, vz, norm);
-    // }
-    // return 0;
 
     struct timespec start, end;
     clock_gettime(CLOCK_MONOTONIC, &start);
