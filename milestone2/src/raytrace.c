@@ -53,13 +53,13 @@ inline void sample_direction(double *vx, double *vy, double *vz)
     *vz = cos_theta;
 }
 
-inline long raytrace(double *G) {
-    long rejected = 0;
+long raytrace(double *G_local) {
+    long local_rejected = 0;
     const double cdotc = CX*CX + CY*CY + CZ*CZ;
     // double n_mag;
     const double invR = 1.0 / R;
     const double grid_scale = (double)(N_GRID - 1) / (2.0 * WMAX);
-    #pragma omp parallel for schedule(guided) shared(G, cdotc, invR, grid_scale) reduction(+:rejected)
+    #pragma omp for schedule(guided)
     for (long n = 0; n < N_RAYS; n++) {
 
         int gcoord_i, gcoord_j;
@@ -69,8 +69,17 @@ inline long raytrace(double *G) {
         double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
         // Rejection loop: keep sampling until we get a valid ray
         do {
-            sample_direction(&vx, &vy, &vz);
-            rejected++;
+            // sample_direction(&vx, &vy, &vz);
+            // sample a ray
+            // 1. Sample phi uniformly in (0, pi)
+            double phi = prng_double() * M_PI;
+            //a + prng_double() * (b - a) -> [a,b) for -1 to 1
+            double cos_theta = -1 + prng_double()  * 2;
+            double sin_theta = sqrt(1 - (cos_theta * cos_theta));
+            vx = sin_theta * cos(phi);
+            vy = sin_theta * sin(phi);
+            vz = cos_theta;
+            local_rejected++;
 
             //window intersection check
             wx = (WY / vy) * vx;
@@ -87,7 +96,7 @@ inline long raytrace(double *G) {
 
         } while (1);
 
-        rejected--;
+        local_rejected--;
 
         t = (vdotc) - sqrt(disc);
         ix = t*vx;
@@ -120,13 +129,11 @@ inline long raytrace(double *G) {
         // gcoord_i = (int)((wx + WMAX) / (2.0 * WMAX) * (N_GRID -1));
         gcoord_i = (int)((wx + WMAX) * grid_scale);
         gcoord_j = (int)((wz + WMAX) * grid_scale);
-        #pragma omp atomic
-        G[G_IDX(gcoord_i, gcoord_j)] += b;
+        G_local[G_IDX(gcoord_i, gcoord_j)] += b;
 
 
     }
-
-    return rejected;
+    return local_rejected;
 }
 
 void write_grid(const char *filename, double *G)
@@ -155,17 +162,31 @@ int main(void)
 
     printf("Ray Tracing: %ld rays, %dx%d grid\n", N_RAYS, N_GRID, N_GRID);
     int num_threads;
+    long rejected = 0;
     struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
     #pragma omp parallel
     {
         int id = omp_get_thread_num();
         num_threads = omp_get_num_threads();
         // seed cant be zero
         prng_seed((id + 1) * 123456789ULL);
+        // local grid
+        double *local_G = (double *)calloc(N_GRID * N_GRID, sizeof(double));
+        long local_rejected = raytrace(local_G);
+
+        #pragma omp atomic
+        rejected += local_rejected;
+        
+        #pragma omp critical
+        {
+            for(int i = 0; i < N_GRID * N_GRID; i++){
+                G[i] += local_G[i];
+            }
+        }
+        free(local_G);
         
     }
-    clock_gettime(CLOCK_MONOTONIC, &start);
-    long rejected = raytrace(G);
     clock_gettime(CLOCK_MONOTONIC, &end);
 
     double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) * 1e-9;
