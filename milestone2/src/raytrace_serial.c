@@ -39,40 +39,33 @@ inline double prng_double(void)
     return (double)prng_state / (double)UINT64_MAX;
 }
 
+inline void sample_direction(double *vx, double *vy, double *vz)
+{
+    // 1. Sample phi uniformly in (0, pi)
+    double phi = prng_double() * M_PI;
+    //a + prng_double() * (b - a) -> [a,b) for -1 to 1
+    double cos_theta = -1 + prng_double()  * 2;
+    double sin_theta = sqrt(1 - (cos_theta * cos_theta));
+    *vx = sin_theta * cos(phi);
+    *vy = sin_theta * sin(phi);
+    *vz = cos_theta;
+}
+
 long raytrace(double *G) {
     long rejected = 0;
-    
-    
     const double cdotc = CX*CX + CY*CY + CZ*CZ;
-    double vdotc, disc;
-    double vx, vy, vz;
-    double wx, wz;
-    double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
-    // double n_mag;
-    int gcoord_i, gcoord_j;
     const double invR = 1.0 / R;
     const double grid_scale = (double)(N_GRID - 1) / (2.0 * WMAX);
     for (long n = 0; n < N_RAYS; n++) {
-        
         int gcoord_i, gcoord_j;
         double vdotc, disc;
         double vx, vy, vz;
         double wx, wz;
         double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
+
         // Rejection loop: keep sampling until we get a valid ray
-        // TODO: use break/continur to reduce invalid checks 
         do {
-            // sample_direction(&vx, &vy, &vz);
-            // sample_direction(&vx, &vy, &vz);
-            // sample a ray
-            // 1. Sample phi uniformly in (0, pi)
-            double phi = prng_double() * M_PI;
-            //a + prng_double() * (b - a) -> [a,b) for -1 to 1
-            double cos_theta = -1 + prng_double()  * 2;
-            double sin_theta = sqrt(1 - (cos_theta * cos_theta));
-            vx = sin_theta * cos(phi);
-            vy = sin_theta * sin(phi);
-            vz = cos_theta;
+            sample_direction(&vx, &vy, &vz);
             rejected++;
             
             //window intersection check
@@ -170,6 +163,18 @@ int main(void)
     printf("Time: %.3f seconds\n", elapsed);
 
     printf("Rejected rays: %ld\n", rejected);
+
+    // PRNG time
+    long total_prng_calls = 2 * (N_RAYS + rejected);
+    prng_seed(123456789ULL);
+    struct timespec prng_start, prng_end;
+    clock_gettime(CLOCK_MONOTONIC, &prng_start);
+    for (long i = 0; i < total_prng_calls; i++) {
+        prng_double();
+    }
+    clock_gettime(CLOCK_MONOTONIC, &prng_end);
+    double prng_time = (prng_end.tv_sec - prng_start.tv_sec) + (prng_end.tv_nsec - prng_start.tv_nsec) * 1e-9;
+    printf("PRNG time: %.3f seconds\n", prng_time);
 
     write_grid("grid.bin", G);
     free(G);
