@@ -26,12 +26,12 @@ const double R = 6.0;
 
 static uint64_t prng_state;
 #pragma omp threadprivate(prng_state)
-inline void prng_seed(uint64_t seed)
+static inline void prng_seed(uint64_t seed)
 {
     prng_state = seed;
 }
 
-inline double prng_double(void)
+static inline double prng_double(void)
 {
     // Three xorshift64 operations using shifts: 13, 7, 17
     prng_state ^= (prng_state << 13);

@@ -17,9 +17,10 @@ def visualize_grid(filename="grid.bin", n=1000):
     plt.title('Ray Traced Sphere')
     plt.xlabel('j (W_Z axis)')
     plt.ylabel('i (W_X axis)')
-    plt.savefig('sphere.png', dpi=150, bbox_inches='tight')
+    outname = filename.replace('.bin', '.png')
+    plt.savefig(outname, dpi=150, bbox_inches='tight')
     plt.close()
-    print("Saved to sphere.png")
+    print(f"Saved to {outname}")
 
 if __name__ == "__main__":
     fname = sys.argv[1] if len(sys.argv) > 1 else "grid.bin"
