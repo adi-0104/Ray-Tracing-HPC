@@ -1,0 +1,4 @@
+Run Type,PRNG,Processor,Core/Block Size,Time(seconds),Time(seconds) in PRNG
+Serial,xorshift64,Caslake,1,350.41,30.03
+Multicore,xorshift64,Caslake,16,19.22,-
+GPU,curand,v100,256,1.55,-
