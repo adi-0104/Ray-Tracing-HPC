@@ -26,7 +26,7 @@ const double R = 6.0;
 
 static uint64_t prng_state;
 #pragma omp threadprivate(prng_state)
-inline void prng_seed(uint64_t seed)
+static inline void prng_seed(uint64_t seed)
 {
     prng_state = seed;
 }
@@ -76,8 +76,10 @@ long raytrace(double *G_local) {
             //a + prng_double() * (b - a) -> [a,b) for -1 to 1
             double cos_theta = -1 + prng_double()  * 2;
             double sin_theta = sqrt(1 - (cos_theta * cos_theta));
-            vx = sin_theta * cos(phi);
-            vy = sin_theta * sin(phi);
+            double sin_phi, cos_phi;
+            sincos(phi, &sin_phi, &cos_phi);
+            vx = sin_theta * cos_phi;
+            vy = sin_theta * sin_phi;
             vz = cos_theta;
             local_rejected++;
 
@@ -115,10 +117,10 @@ long raytrace(double *G_local) {
         sx = LX - ix;
         sy = LY - iy;
         sz = LZ - iz;
-        s_mag = sqrt(sx*sx + sy*sy + sz*sz);
-        sx = sx / s_mag;
-        sy = sy / s_mag;
-        sz = sz / s_mag;
+        double inv_s_mag = 1.0 / sqrt(sx*sx + sy*sy + sz*sz);
+        sx = sx * inv_s_mag;
+        sy = sy * inv_s_mag;
+        sz = sz * inv_s_mag;
 
         // Brightness
         b = sx*nx + sy*ny + sz*nz;
