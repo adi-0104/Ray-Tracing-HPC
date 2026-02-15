@@ -1,0 +1,2 @@
+src/raytrace_cuda.cu(55): warning #177-D: variable "s_mag" was declared but never referenced
+

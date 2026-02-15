@@ -1,0 +1,14 @@
+Compiling Cuda version...
+Build successful.
+Running Cuda raytrace
+Ray Tracing: 1000000000 rays, 1000x1000 grid
+launching kernel with 256 blocks and 256 threads/block
+time elapsed: 1.995852(s)
+Grid written to grid.bin
+Finished run.
+Running Cuda raytrace
+Ray Tracing: 1000000000 rays, 1000x1000 grid
+launching kernel with 512 blocks and 256 threads/block
+time elapsed: 1.973219(s)
+Grid written to grid.bin
+Finished run.

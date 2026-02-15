@@ -1,0 +1,3 @@
+src/raytrace.c:31:5: warning: ‘prng_state’ is static but used in inline function ‘prng_seed’ which is not static
+   31 |     prng_state = seed;
+      |     ^~~~~~~~~~
