@@ -1,0 +1,12 @@
+src/raytrace_serial.c: In function ‘sample_direction’:
+src/raytrace_serial.c:50:5: warning: implicit declaration of function ‘sincos’ [-Wimplicit-function-declaration]
+     sincos(phi, &sin_phi, &cos_phi);
+     ^~~~~~
+src/raytrace_serial.c:50:5: warning: incompatible implicit declaration of built-in function ‘sincos’
+src/raytrace_serial.c:50:5: note: include ‘<math.h>’ or provide a declaration of ‘sincos’
+src/raytrace_serial.c:25:1:
++#include <math.h>
+ 
+src/raytrace_serial.c:50:5:
+     sincos(phi, &sin_phi, &cos_phi);
+     ^~~~~~

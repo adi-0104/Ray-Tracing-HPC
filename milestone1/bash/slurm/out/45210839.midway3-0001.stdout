@@ -1,0 +1,8 @@
+gcc -O3 -march=native -ffast-math -o raytrace raytrace.c -lm
+Build successful.
+Running
+Ray Tracing: 1000000000 rays, 1000x1000 grid
+Time: 353.005 seconds
+Rejected rays: 6464320284
+finished run.
+rm -f raytrace *.bin *.png
