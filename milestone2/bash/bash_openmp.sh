@@ -14,7 +14,7 @@
 
 module load gcc
 
-export OMP_NUM_THREADS=3
+export OMP_NUM_THREADS=16
 
 echo "Compiling OpenMP version..."
 gcc -O3 -march=native -ffast-math -fopenmp -o raytrace src/raytrace.c -lm
@@ -26,5 +26,9 @@ fi
 echo "Build successful."
 
 echo "Running OpenMP raytrace with $OMP_NUM_THREADS threads..."
+./raytrace
+
+export OMP_NUM_THREADS_2=3
+echo "Running OpenMP raytrace with $OMP_NUM_THREADS_2 threads..."
 ./raytrace
 echo "Finished run."

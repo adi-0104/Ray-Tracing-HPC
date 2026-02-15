@@ -2,8 +2,8 @@ Compiling serial version...
 Build successful.
 Running serial test
 Ray Tracing: 1000000000 rays, 1000x1000 grid
-Time: 363.127 seconds
+Time: 350.409 seconds
 Rejected rays: 6464320284
-PRNG time: 30.102 seconds
+PRNG time: 30.033 seconds
 Grid written to grid.bin
 finished run.

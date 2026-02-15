@@ -1,0 +1,15 @@
+Compiling OpenMP version...
+Build successful.
+Running OpenMP raytrace with 16 threads...
+Ray Tracing: 1000000000 rays, 1000x1000 grid
+OpenMP threads: 16
+Time: 19.221 seconds
+Rejected rays: 6463922098
+Grid written to grid.bin
+Running OpenMP raytrace with 3 threads...
+Ray Tracing: 1000000000 rays, 1000x1000 grid
+OpenMP threads: 16
+Time: 19.270 seconds
+Rejected rays: 6463910462
+Grid written to grid.bin
+Finished run.
