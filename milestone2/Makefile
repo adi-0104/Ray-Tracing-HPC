@@ -1,5 +1,5 @@
-CC = clang
-CFLAGS = -std=c99 -O3 -march=native -ffast-math -Wall -Xpreprocessor -fopenmp -I/opt/homebrew/opt/libomp/include
+CC = gcc
+CFLAGS = -O3 -march=native -ffast-math
 LDFLAGS = -L/opt/homebrew/opt/libomp/lib -lomp -lm
 
 SRC_DIR = src

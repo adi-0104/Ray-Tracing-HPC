@@ -31,7 +31,7 @@ inline void prng_seed(uint64_t seed)
     prng_state = seed;
 }
 
-inline double prng_double(void)
+static inline double prng_double(void)
 {
     // Three xorshift64 operations using shifts: 13, 7, 17
     prng_state ^= (prng_state << 13);
@@ -41,7 +41,7 @@ inline double prng_double(void)
     return (double)prng_state / (double)UINT64_MAX;
 }
 
-inline void sample_direction(double *vx, double *vy, double *vz)
+static inline void sample_direction(double *vx, double *vy, double *vz)
 {
     // 1. Sample phi uniformly in (0, pi)
     double phi = prng_double() * M_PI;

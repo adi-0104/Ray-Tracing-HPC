@@ -62,8 +62,10 @@ __global__ void raytrace(double *G){
             //a + prng_double() * (b - a) -> [a,b) for -1 to 1
             double cos_theta = -1 + curand_uniform_double(&state)  * 2;
             double sin_theta = sqrt(1 - (cos_theta * cos_theta));
-            vx = sin_theta * cos(phi);
-            vy = sin_theta * sin(phi);
+            double sin_phi, cos_phi;
+            sincos(phi, &sin_phi, &cos_phi);
+            vx = sin_theta * cos_phi;
+            vy = sin_theta * sin_phi;
             vz = cos_theta;
             local_rejected++;
 
@@ -101,10 +103,10 @@ __global__ void raytrace(double *G){
         sx = LX - ix;
         sy = LY - iy;
         sz = LZ - iz;
-        s_mag = sqrt(sx*sx + sy*sy + sz*sz);
-        sx = sx / s_mag;
-        sy = sy / s_mag;
-        sz = sz / s_mag;
+        double inv_s_mag = rsqrt(sx*sx + sy*sy + sz*sz);
+        sx = sx * inv_s_mag;
+        sy = sy * inv_s_mag;
+        sz = sz * inv_s_mag;
 
         // Brightness
         b = sx*nx + sy*ny + sz*nz;
