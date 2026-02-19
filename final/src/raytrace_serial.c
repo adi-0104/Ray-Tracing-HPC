@@ -4,21 +4,31 @@
 #include <time.h>
 
 #ifdef __APPLE__
-#define sincos __sincos
+  #ifdef USE_FLOAT
+    #define sincos __sincosf
+  #else
+    #define sincos __sincos
+  #endif
+#endif
+
+#ifdef USE_FLOAT
+    typedef float  sp_dp_t;
+#else
+    typedef double sp_dp_t;
 #endif
 
 // constant Parameters
-const double LX = 4.0;
-const double LY = 4.0;
-const double LZ = -1.0;
+const sp_dp_t LX = 4.0;
+const sp_dp_t LY = 4.0;
+const sp_dp_t LZ = -1.0;
 
-const double WY = 2.0;
-const double WMAX = 2.0;
+const sp_dp_t WY = 2.0;
+const sp_dp_t WMAX = 2.0;
 
-const double CX = 0.0;
-const double CY = 12.0;
-const double CZ = 0.0;
-const double R = 6.0;
+const sp_dp_t CX = 0.0;
+const sp_dp_t CY = 12.0;
+const sp_dp_t CZ = 0.0;
+const sp_dp_t R = 6.0;
 
 int N_GRID;
 long N_RAYS;
@@ -43,31 +53,31 @@ static inline double prng_double(void)
     return (double)prng_state / (double)UINT64_MAX;
 }
 
-static inline void sample_direction(double *vx, double *vy, double *vz)
+static inline void sample_direction(sp_dp_t *vx, sp_dp_t *vy, sp_dp_t *vz)
 {
     // 1. Sample phi uniformly in (0, pi)
-    double phi = prng_double() * M_PI;
+    sp_dp_t phi = prng_double() * M_PI;
     //a + prng_double() * (b - a) -> [a,b) for -1 to 1
-    double cos_theta = -1 + prng_double()  * 2;
-    double sin_theta = sqrt(1 - (cos_theta * cos_theta));
-    double sin_phi, cos_phi;
-    __sincos(phi, &sin_phi, &cos_phi);
+    sp_dp_t cos_theta = -1 + prng_double()  * 2;
+    sp_dp_t sin_theta = sqrt(1 - (cos_theta * cos_theta));
+    sp_dp_t sin_phi, cos_phi;
+    sincos(phi, &sin_phi, &cos_phi);
     *vx = sin_theta * cos_phi;
     *vy = sin_theta * sin_phi;
     *vz = cos_theta;
 }
 
-long raytrace(double *G) {
+long raytrace(sp_dp_t *G) {
     long rejected = 0;
-    const double cdotc = CX*CX + CY*CY + CZ*CZ;
-    const double invR = 1.0 / R;
-    const double grid_scale = (double)(N_GRID - 1) / (2.0 * WMAX);
+    const sp_dp_t cdotc = CX*CX + CY*CY + CZ*CZ;
+    const sp_dp_t invR = 1.0 / R;
+    const sp_dp_t grid_scale = (sp_dp_t)(N_GRID - 1) / (2.0 * WMAX);
     for (long n = 0; n < N_RAYS; n++) {
         int gcoord_i, gcoord_j;
-        double vdotc, disc;
-        double vx, vy, vz;
-        double wx, wz;
-        double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
+        sp_dp_t vdotc, disc;
+        sp_dp_t vx, vy, vz;
+        sp_dp_t wx, wz;
+        sp_dp_t t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
 
         // Rejection loop: keep sampling until we get a valid ray
         do {
@@ -108,7 +118,7 @@ long raytrace(double *G) {
         sx = LX - ix;
         sy = LY - iy;
         sz = LZ - iz;
-        double inv_s_mag = 1.0 / sqrt(sx*sx + sy*sy + sz*sz);
+        sp_dp_t inv_s_mag = 1.0 / sqrt(sx*sx + sy*sy + sz*sz);
         sx = sx * inv_s_mag;
         sy = sy * inv_s_mag;
         sz = sz * inv_s_mag;
@@ -130,7 +140,7 @@ long raytrace(double *G) {
     return rejected;
 }
 
-void write_grid(const char *filename, double *G)
+void write_grid(const char *filename, sp_dp_t *G)
 {
     FILE *fp = fopen(filename, "wb");
     if (!fp)
@@ -138,7 +148,7 @@ void write_grid(const char *filename, double *G)
         perror("fopen");
         return;
     }
-    fwrite(G, sizeof(double), N_GRID * N_GRID, fp);
+    fwrite(G, sizeof(sp_dp_t), N_GRID * N_GRID, fp);
     fclose(fp);
     printf("Grid written to %s\n", filename);
 }
@@ -153,9 +163,9 @@ int main(int argc, char *argv[])
     N_GRID = atoi(argv[2]);
     
     // initialse
-    double *G = NULL;
+    sp_dp_t *G = NULL;
 
-    G = (double *)calloc(N_GRID * N_GRID, sizeof(double));
+    G = (sp_dp_t *)calloc(N_GRID * N_GRID, sizeof(sp_dp_t));
     if (G == NULL){
         printf("malloc-failed;exit ");
         return 1;
@@ -173,9 +183,12 @@ int main(int argc, char *argv[])
     clock_gettime(CLOCK_MONOTONIC, &end);
 
     double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) * 1e-9;
-    printf("Time: %.3f seconds\n", elapsed);
+    printf("Time:        %.3f s\n", elapsed);
+    printf("Kernel time: %.3f s\n", elapsed);
+
 
     printf("Rejected rays: %ld\n", rejected);
+    printf("Samples: %ld\n", 2 * (rejected + N_RAYS));
 
     // PRNG time
     long total_prng_calls = 2 * (N_RAYS + rejected);
@@ -189,7 +202,13 @@ int main(int argc, char *argv[])
     double prng_time = (prng_end.tv_sec - prng_start.tv_sec) + (prng_end.tv_nsec - prng_start.tv_nsec) * 1e-9;
     printf("PRNG time: %.3f seconds\n", prng_time);
 
-    write_grid("grid.bin", G);
+    char filename[64];
+#ifdef USE_FLOAT
+    snprintf(filename, sizeof(filename), "grid-serial-float-%d.bin", N_GRID);
+#else
+    snprintf(filename, sizeof(filename), "grid-serial-double-%d.bin", N_GRID);
+#endif
+    write_grid(filename, G);
     free(G);
 
     return 0;

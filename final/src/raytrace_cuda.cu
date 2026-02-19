@@ -5,6 +5,13 @@
 #include <cuda.h>
 #include <curand_kernel.h>
 
+#ifdef USE_FLOAT
+    typedef float sp_dp_t;
+    #define curand_uniform_sp_dp curand_uniform
+#else
+    typedef double sp_dp_t;
+    #define curand_uniform_sp_dp curand_uniform_double
+#endif
 
 // constant Parameters
 #define LX 4.0
@@ -23,9 +30,9 @@ __constant__ int N_GRID;
 __constant__ long N_RAYS;
 #define G_IDX(i, j) ((i) * N_GRID + (j))
 
-void write_grid(const char *filename, double *G, int n_grid);
+void write_grid(const char *filename, sp_dp_t *G, int n_grid);
 
-__global__ void raytrace(double *G){
+__global__ void raytrace(sp_dp_t *G, long *rejected_rays_d){
     // parallel code for device/gpu
     // get current threadid
     int global_thread_id = blockIdx.x * blockDim.x + threadIdx.x;
@@ -34,10 +41,10 @@ __global__ void raytrace(double *G){
     curand_init(123456789ULL,global_thread_id,0,&state);
 
     long local_rejected = 0;
-    const double cdotc = CX*CX + CY*CY + CZ*CZ;
-    // double n_mag;
-    const double invR = 1.0 / R;
-    const double grid_scale = (double)(N_GRID - 1) / (2.0 * WMAX);
+    const sp_dp_t cdotc = CX*CX + CY*CY + CZ*CZ;
+    // sp_dp_t n_mag;
+    const sp_dp_t invR = 1.0 / R;
+    const sp_dp_t grid_scale = (sp_dp_t)(N_GRID - 1) / (2.0 * WMAX);
 
     long total_threads = blockDim.x * gridDim.x;
     long local_n_rays = (N_RAYS + total_threads - 1)/ total_threads;
@@ -49,20 +56,20 @@ __global__ void raytrace(double *G){
     for (long n = start; n < end; n++) {
 
         int gcoord_i, gcoord_j;
-        double vdotc, disc;
-        double vx, vy, vz;
-        double wx, wz;
-        double t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
+        sp_dp_t vdotc, disc;
+        sp_dp_t vx, vy, vz;
+        sp_dp_t wx, wz;
+        sp_dp_t t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
         // Rejection loop: keep sampling until we get a valid ray
         do {
             // sample_direction(&vx, &vy, &vz);
             // sample a ray
             // 1. Sample phi uniformly in (0, pi)
-            double phi = curand_uniform_double(&state) * M_PI;
+            sp_dp_t phi = curand_uniform_sp_dp(&state) * M_PI;
             //a + prng_double() * (b - a) -> [a,b) for -1 to 1
-            double cos_theta = -1 + curand_uniform_double(&state)  * 2;
-            double sin_theta = sqrt(1 - (cos_theta * cos_theta));
-            double sin_phi, cos_phi;
+            sp_dp_t cos_theta = -1 + curand_uniform_sp_dp(&state)  * 2;
+            sp_dp_t sin_theta = sqrt(1 - (cos_theta * cos_theta));
+            sp_dp_t sin_phi, cos_phi;
             sincos(phi, &sin_phi, &cos_phi);
             vx = sin_theta * cos_phi;
             vy = sin_theta * sin_phi;
@@ -103,7 +110,7 @@ __global__ void raytrace(double *G){
         sx = LX - ix;
         sy = LY - iy;
         sz = LZ - iz;
-        double inv_s_mag = rsqrt(sx*sx + sy*sy + sz*sz);
+        sp_dp_t inv_s_mag = rsqrt(sx*sx + sy*sy + sz*sz);
         sx = sx * inv_s_mag;
         sy = sy * inv_s_mag;
         sz = sz * inv_s_mag;
@@ -121,6 +128,9 @@ __global__ void raytrace(double *G){
 
 
     }
+
+    // accumulate rejected rays
+    atomicAdd(rejected_rays_d, local_rejected);
     
 }
 
@@ -135,6 +145,7 @@ int main(int argc, char *argv[]){
     int n_grid = atoi(argv[2]);
     int num_blocks = atoi(argv[3]);
     int num_threads = atoi(argv[4]);
+    long samples;
 
     // cuda timers
     cudaEvent_t start_device, stop_device;
@@ -152,7 +163,7 @@ int main(int argc, char *argv[]){
     cudaMemcpyToSymbol(N_RAYS, &n_rays, sizeof(long), 0,cudaMemcpyHostToDevice);
 
     // initialise grid 1000 * 1000
-    double *G_h = (double *)calloc(n_grid * n_grid, sizeof(double));
+    sp_dp_t *G_h = (sp_dp_t *)calloc(n_grid * n_grid, sizeof(sp_dp_t));
     if (G_h == NULL){
         printf("malloc-failed;exit ");
         return -1;
@@ -161,21 +172,26 @@ int main(int argc, char *argv[]){
     printf("Ray Tracing: %ld rays, %dx%d grid\n", n_rays, n_grid, n_grid);
 
     // create device copy
-    double *G_d;
-    size_t grid_size = n_grid * n_grid * sizeof(double);
+    sp_dp_t *G_d;
+    size_t grid_size = n_grid * n_grid * sizeof(sp_dp_t);
     cudaMalloc((void **)&G_d,grid_size);
     cudaMemcpy(G_d, G_h, grid_size, cudaMemcpyHostToDevice);
+
+    long *rejected_rays_d;
+    cudaMalloc(&rejected_rays_d, sizeof(long));
+    cudaMemset(rejected_rays_d, 0, sizeof(long));
 
 
     // start kernel time and initiate device function 
     printf("launching kernel with %d blocks and %d threads/block\n", num_blocks, num_threads);
     cudaEventRecord(start_device, 0);
-    raytrace<<<num_blocks,num_threads>>>(G_d);
+    raytrace<<<num_blocks,num_threads>>>(G_d, rejected_rays_d);
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess) {
         printf("Kernel launch error: %s\n", cudaGetErrorString(err));
         return -1;
     }
+
     // stop kernel timer
     cudaEventRecord(stop_device, 0);
     cudaEventSynchronize(stop_device);
@@ -184,21 +200,36 @@ int main(int argc, char *argv[]){
 
     // Copy results to host
     cudaMemcpy(G_h, G_d, grid_size, cudaMemcpyDeviceToHost);
-
+    
+    long total_rejected;
+    cudaMemcpy(&total_rejected, rejected_rays_d, sizeof(long), cudaMemcpyDeviceToHost);
+    
     clock_gettime(CLOCK_MONOTONIC, &end);
     double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) * 1e-9;
     printf("Time: %.3f seconds\n", elapsed);
 
-    write_grid("grid.bin", G_h, n_grid);
+    samples = 2 * (n_rays + total_rejected);
+    printf("Rejected rays: %ld\n", total_rejected);
+    printf("Samples: %ld\n", samples);
+
+
+    char filename[64];
+#ifdef USE_FLOAT
+    snprintf(filename, sizeof(filename), "grid-cuda-float-%d.bin", n_grid);
+#else
+    snprintf(filename, sizeof(filename), "grid-cuda-double-%d.bin", n_grid);
+#endif
+    write_grid(filename, G_h, n_grid);
 
     cudaEventDestroy(start_device);
     cudaEventDestroy(stop_device);
+    cudaFree(rejected_rays_d);
     free(G_h);
     return 0;
 }
 
 
-void write_grid(const char *filename, double *G, int n_grid)
+void write_grid(const char *filename, sp_dp_t *G, int n_grid)
 {
     FILE *fp = fopen(filename, "wb");
     if (!fp)
@@ -206,7 +237,7 @@ void write_grid(const char *filename, double *G, int n_grid)
         perror("fopen");
         return;
     }
-    fwrite(G, sizeof(double), n_grid * n_grid, fp);
+    fwrite(G, sizeof(sp_dp_t), n_grid * n_grid, fp);
     fclose(fp);
     printf("Grid written to %s\n", filename);
 }
