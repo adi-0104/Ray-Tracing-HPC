@@ -3,6 +3,10 @@
 #include <math.h>
 #include <time.h>
 
+#ifdef __APPLE__
+#define sincos __sincos
+#endif
+
 // constant Parameters
 const double LX = 4.0;
 const double LY = 4.0;
@@ -139,13 +143,14 @@ void write_grid(const char *filename, double *G)
     printf("Grid written to %s\n", filename);
 }
 
-int main(int argc, char **argv)
+int main(int argc, char *argv[])
 {
-    if (argv < 3) {
-        fprintf(stderr, "Use: %s nrays ngrid [nblock ntpb]\n", argv[0]);
+    if (argc < 3) {
+        fprintf(stderr, "Use: %s nrays ngrid [nblocks ntpb]\n", argv[0]);
+        return 1;
     }
     N_RAYS = atol(argv[1]);
-    N_GRID = atol(argv[2]);
+    N_GRID = atoi(argv[2]);
     
     // initialse
     double *G = NULL;
@@ -153,7 +158,7 @@ int main(int argc, char **argv)
     G = (double *)calloc(N_GRID * N_GRID, sizeof(double));
     if (G == NULL){
         printf("malloc-failed;exit ");
-        return -1;
+        return 1;
     }
 
     printf("Ray Tracing: %ld rays, %dx%d grid\n", N_RAYS, N_GRID, N_GRID);

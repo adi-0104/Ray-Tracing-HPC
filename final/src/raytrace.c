@@ -4,6 +4,10 @@
 #include <time.h>
 #include <omp.h>
 
+#ifdef __APPLE__
+#define sincos __sincos
+#endif
+
 // constant Parameters
 const double LX = 4.0;
 const double LY = 4.0;
@@ -17,8 +21,8 @@ const double CY = 12.0;
 const double CZ = 0.0;
 const double R = 6.0;
 
-#define N_GRID 1000
-#define N_RAYS 1000000000L
+int N_GRID;
+long N_RAYS;
 
 #define G_IDX(i, j) ((i) * N_GRID + (j))
 
@@ -77,7 +81,7 @@ long raytrace(double *G_local) {
             double cos_theta = -1 + prng_double()  * 2;
             double sin_theta = sqrt(1 - (cos_theta * cos_theta));
             double sin_phi, cos_phi;
-            sincos(phi, &sin_phi, &cos_phi);
+            __sincos(phi, &sin_phi, &cos_phi);
             vx = sin_theta * cos_phi;
             vy = sin_theta * sin_phi;
             vz = cos_theta;
@@ -151,8 +155,16 @@ void write_grid(const char *filename, double *G)
     printf("Grid written to %s\n", filename);
 }
 
-int main(void)
+int main(int argc, char *argv[])
 {
+    if (argc < 5) {
+        fprintf(stderr, "Use: %s nrays ngrid nblocks ntpb\n", argv[0]);
+        return 1;
+    }
+    N_RAYS = atol(argv[1]);
+    N_GRID = atoi(argv[2]);
+    int ntpb = atoi(argv[4]);
+    omp_set_num_threads(ntpb);
 
     double *G = NULL;
 

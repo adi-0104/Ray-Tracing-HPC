@@ -19,11 +19,11 @@
 #define CZ 0.0
 #define R 6.0
 
-#define N_GRID 1000
-#define N_RAYS 1000000000L
+__constant__ int N_GRID;
+__constant__ long N_RAYS;
 #define G_IDX(i, j) ((i) * N_GRID + (j))
 
-void write_grid(const char *filename, double *G);
+void write_grid(const char *filename, double *G, int n_grid);
 
 __global__ void raytrace(double *G){
     // parallel code for device/gpu
@@ -125,34 +125,49 @@ __global__ void raytrace(double *G){
 }
 
 
-int main(int argc, char **argv){
+int main(int argc, char *argv[]){
     // take blocks and theeads as input
-    int num_blocks = atoi(argv[1]);
-    int num_threads = atoi(argv[2]);
-    
+    if (argc < 5) {
+        fprintf(stderr, "Use: %s nrays ngrid nblocks ntpb\n", argv[0]);
+        return 1;
+    }
+    long n_rays = atol(argv[1]);
+    int n_grid = atoi(argv[2]);
+    int num_blocks = atoi(argv[3]);
+    int num_threads = atoi(argv[4]);
+
     // cuda timers
     cudaEvent_t start_device, stop_device;
     float time_device;
     cudaEventCreate(&start_device);
     cudaEventCreate(&stop_device);
 
+    // total time init
+    struct timespec start, end;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    
+    
+    // copy nrays and ngrid to kernel constant 
+    cudaMemcpyToSymbol(N_GRID, &n_grid, sizeof(int),0, cudaMemcpyHostToDevice);
+    cudaMemcpyToSymbol(N_RAYS, &n_rays, sizeof(long), 0,cudaMemcpyHostToDevice);
+
     // initialise grid 1000 * 1000
-    double *G_h = (double *)calloc(N_GRID * N_GRID, sizeof(double));
+    double *G_h = (double *)calloc(n_grid * n_grid, sizeof(double));
     if (G_h == NULL){
         printf("malloc-failed;exit ");
         return -1;
     }
 
-    printf("Ray Tracing: %ld rays, %dx%d grid\n", N_RAYS, N_GRID, N_GRID);
+    printf("Ray Tracing: %ld rays, %dx%d grid\n", n_rays, n_grid, n_grid);
 
     // create device copy
     double *G_d;
-    size_t grid_size = N_GRID * N_GRID * sizeof(double);
+    size_t grid_size = n_grid * n_grid * sizeof(double);
     cudaMalloc((void **)&G_d,grid_size);
     cudaMemcpy(G_d, G_h, grid_size, cudaMemcpyHostToDevice);
 
 
-    // initiate device function
+    // start kernel time and initiate device function 
     printf("launching kernel with %d blocks and %d threads/block\n", num_blocks, num_threads);
     cudaEventRecord(start_device, 0);
     raytrace<<<num_blocks,num_threads>>>(G_d);
@@ -161,16 +176,20 @@ int main(int argc, char **argv){
         printf("Kernel launch error: %s\n", cudaGetErrorString(err));
         return -1;
     }
+    // stop kernel timer
     cudaEventRecord(stop_device, 0);
     cudaEventSynchronize(stop_device);
     cudaEventElapsedTime(&time_device, start_device, stop_device);
-
-    printf("time elapsed: %f(s)\n", time_device / 1000);
+    printf("kernel time elapsed: %f(s)\n", time_device / 1000);
 
     // Copy results to host
     cudaMemcpy(G_h, G_d, grid_size, cudaMemcpyDeviceToHost);
 
-    write_grid("grid.bin", G_h);
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) * 1e-9;
+    printf("Time: %.3f seconds\n", elapsed);
+
+    write_grid("grid.bin", G_h, n_grid);
 
     cudaEventDestroy(start_device);
     cudaEventDestroy(stop_device);
@@ -179,7 +198,7 @@ int main(int argc, char **argv){
 }
 
 
-void write_grid(const char *filename, double *G)
+void write_grid(const char *filename, double *G, int n_grid)
 {
     FILE *fp = fopen(filename, "wb");
     if (!fp)
@@ -187,7 +206,7 @@ void write_grid(const char *filename, double *G)
         perror("fopen");
         return;
     }
-    fwrite(G, sizeof(double), N_GRID * N_GRID, fp);
+    fwrite(G, sizeof(double), n_grid * n_grid, fp);
     fclose(fp);
     printf("Grid written to %s\n", filename);
 }
