@@ -4,17 +4,17 @@
 #include <time.h>
 
 #ifdef __APPLE__
-  #ifdef USE_FLOAT
-    #define sincos __sincosf
-  #else
-    #define sincos __sincos
-  #endif
+#ifdef USE_FLOAT
+#define sincos __sincosf
+#else
+#define sincos __sincos
+#endif
 #endif
 
 #ifdef USE_FLOAT
-    typedef float  sp_dp_t;
+typedef float sp_dp_t;
 #else
-    typedef double sp_dp_t;
+typedef double sp_dp_t;
 #endif
 
 // constant Parameters
@@ -57,8 +57,8 @@ static inline void sample_direction(sp_dp_t *vx, sp_dp_t *vy, sp_dp_t *vz)
 {
     // 1. Sample phi uniformly in (0, pi)
     sp_dp_t phi = prng_double() * M_PI;
-    //a + prng_double() * (b - a) -> [a,b) for -1 to 1
-    sp_dp_t cos_theta = -1 + prng_double()  * 2;
+    // a + prng_double() * (b - a) -> [a,b) for -1 to 1
+    sp_dp_t cos_theta = -1 + prng_double() * 2;
     sp_dp_t sin_theta = sqrt(1 - (cos_theta * cos_theta));
     sp_dp_t sin_phi, cos_phi;
     sincos(phi, &sin_phi, &cos_phi);
@@ -67,32 +67,37 @@ static inline void sample_direction(sp_dp_t *vx, sp_dp_t *vy, sp_dp_t *vz)
     *vz = cos_theta;
 }
 
-long raytrace(sp_dp_t *G) {
+long raytrace(sp_dp_t *G)
+{
     long rejected = 0;
-    const sp_dp_t cdotc = CX*CX + CY*CY + CZ*CZ;
+    const sp_dp_t cdotc = CX * CX + CY * CY + CZ * CZ;
     const sp_dp_t invR = 1.0 / R;
     const sp_dp_t grid_scale = (sp_dp_t)(N_GRID - 1) / (2.0 * WMAX);
-    for (long n = 0; n < N_RAYS; n++) {
+    for (long n = 0; n < N_RAYS; n++)
+    {
         int gcoord_i, gcoord_j;
         sp_dp_t vdotc, disc;
         sp_dp_t vx, vy, vz;
         sp_dp_t wx, wz;
-        sp_dp_t t, ix, iy, iz,nx, ny, nz, sx, sy, sz, s_mag, b;
+        sp_dp_t t, ix, iy, iz, nx, ny, nz, sx, sy, sz, s_mag, b;
 
         // Rejection loop: keep sampling until we get a valid ray
-        do {
+        do
+        {
             sample_direction(&vx, &vy, &vz);
             rejected++;
-            
-            //window intersection check
+
+            // window intersection check
             wx = (WY / vy) * vx;
             wz = (WY / vy) * vz;
-            if (fabs(wx) > WMAX || fabs(wz) > WMAX) continue;
+            if (fabs(wx) > WMAX || fabs(wz) > WMAX)
+                continue;
 
             // sphere hit check
-            vdotc = vx*CX + vy*CY + vz*CZ;
-            disc = vdotc*vdotc + R*R - cdotc;
-            if(disc < 0) continue;
+            vdotc = vx * CX + vy * CY + vz * CZ;
+            disc = vdotc * vdotc + R * R - cdotc;
+            if (disc < 0)
+                continue;
 
             // success
             break;
@@ -101,11 +106,11 @@ long raytrace(sp_dp_t *G) {
 
         rejected--;
 
-        t = (vdotc) - sqrt(disc);
-        ix = t*vx;
-        iy = t*vy;
-        iz = t*vz;
-        
+        t = (vdotc)-sqrt(disc);
+        ix = t * vx;
+        iy = t * vy;
+        iz = t * vz;
+
         nx = ix - CX;
         ny = iy - CY;
         nz = iz - CZ;
@@ -118,23 +123,22 @@ long raytrace(sp_dp_t *G) {
         sx = LX - ix;
         sy = LY - iy;
         sz = LZ - iz;
-        sp_dp_t inv_s_mag = 1.0 / sqrt(sx*sx + sy*sy + sz*sz);
+        sp_dp_t inv_s_mag = 1.0 / sqrt(sx * sx + sy * sy + sz * sz);
         sx = sx * inv_s_mag;
         sy = sy * inv_s_mag;
         sz = sz * inv_s_mag;
 
         // Brightness
-        b = sx*nx + sy*ny + sz*nz;
-        if (b < 0.0) b = 0.0;
+        b = sx * nx + sy * ny + sz * nz;
+        if (b < 0.0)
+            b = 0.0;
 
         // interpolate w coordinates in G
         // sscale -2,2 to 0,999
         // gcoord_i = (int)((wx + WMAX) / (2.0 * WMAX) * (N_GRID -1));
         gcoord_i = (int)((wx + WMAX) * grid_scale);
         gcoord_j = (int)((wz + WMAX) * grid_scale);
-        G[G_IDX(gcoord_i,gcoord_j)] += b;
-        
-
+        G[G_IDX(gcoord_i, gcoord_j)] += b;
     }
 
     return rejected;
@@ -155,18 +159,20 @@ void write_grid(const char *filename, sp_dp_t *G)
 
 int main(int argc, char *argv[])
 {
-    if (argc < 3) {
+    if (argc < 3)
+    {
         fprintf(stderr, "Use: %s nrays ngrid [nblocks ntpb]\n", argv[0]);
         return 1;
     }
     N_RAYS = atol(argv[1]);
     N_GRID = atoi(argv[2]);
-    
+
     // initialse
     sp_dp_t *G = NULL;
 
     G = (sp_dp_t *)calloc(N_GRID * N_GRID, sizeof(sp_dp_t));
-    if (G == NULL){
+    if (G == NULL)
+    {
         printf("malloc-failed;exit ");
         return 1;
     }
@@ -186,7 +192,6 @@ int main(int argc, char *argv[])
     printf("Time:        %.3f s\n", elapsed);
     printf("Kernel time: %.3f s\n", elapsed);
 
-
     printf("Rejected rays: %ld\n", rejected);
     printf("Samples: %ld\n", 2 * (rejected + N_RAYS));
 
@@ -195,7 +200,8 @@ int main(int argc, char *argv[])
     prng_seed(123456789ULL);
     struct timespec prng_start, prng_end;
     clock_gettime(CLOCK_MONOTONIC, &prng_start);
-    for (long i = 0; i < total_prng_calls; i++) {
+    for (long i = 0; i < total_prng_calls; i++)
+    {
         prng_double();
     }
     clock_gettime(CLOCK_MONOTONIC, &prng_end);
