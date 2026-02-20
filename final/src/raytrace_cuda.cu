@@ -36,6 +36,14 @@ void write_grid(const char *filename, sp_dp_t *G, int n_grid);
 __global__ void raytrace(sp_dp_t *G, long *rejected_rays_d)
 {
     // parallel code for device/gpu
+    // shared memory / per block
+    // extern - runtime shared allocation
+    extern __shared__ sp_dp_t shared_G[];
+    // init with striddes for each thread
+    for(int i = threadIdx.x; i < N_GRID * N_GRID; i += blockDim.x){
+        shared_G[i] = 0;
+    }
+    __syncthreads(); 
     // get current threadid
     int global_thread_id = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -132,7 +140,16 @@ __global__ void raytrace(sp_dp_t *G, long *rejected_rays_d)
         // gcoord_i = (int)((wx + WMAX) / (2.0 * WMAX) * (N_GRID -1));
         gcoord_i = (int)((wx + WMAX) * grid_scale);
         gcoord_j = (int)((wz + WMAX) * grid_scale);
-        atomicAdd(&G[G_IDX(gcoord_i, gcoord_j)], b);
+        atomicAdd(&shared_G[G_IDX(gcoord_i, gcoord_j)], b);
+    }
+
+    __syncthreads();
+
+    // flush shared to global
+    for(int i = threadIdx.x; i < N_GRID * N_GRID; i += blockDim.x){
+        if (shared_G[i] != 0 ){
+            atomicAdd(&G[i], shared_G[i]);
+        }
     }
 
     // accumulate rejected rays
@@ -190,7 +207,7 @@ int main(int argc, char *argv[])
     // start kernel time and initiate device function
     printf("launching kernel with %d blocks and %d threads/block\n", num_blocks, num_threads);
     cudaEventRecord(start_device, 0);
-    raytrace<<<num_blocks, num_threads>>>(G_d, rejected_rays_d);
+    raytrace<<<num_blocks, num_threads, n_grid*n_grid*sizeof(sp_dp_t)>>>(G_d, rejected_rays_d);
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess)
     {
