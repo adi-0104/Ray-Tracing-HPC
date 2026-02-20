@@ -3,12 +3,8 @@
 #include <math.h>
 #include <time.h>
 
-#ifdef __APPLE__
 #ifdef USE_FLOAT
-#define sincos __sincosf
-#else
-#define sincos __sincos
-#endif
+#define sincos sincosf
 #endif
 
 #ifdef USE_FLOAT

@@ -8,6 +8,7 @@
 #ifdef USE_FLOAT
 typedef float sp_dp_t;
 #define curand_uniform_sp_dp curand_uniform
+#define sincos sincosf
 #else
 typedef double sp_dp_t;
 #define curand_uniform_sp_dp curand_uniform_double
