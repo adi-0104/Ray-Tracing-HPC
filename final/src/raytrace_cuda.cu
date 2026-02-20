@@ -33,7 +33,7 @@ __constant__ long N_RAYS;
 
 void write_grid(const char *filename, sp_dp_t *G, int n_grid);
 
-__global__ void raytrace(sp_dp_t *G, long *rejected_rays_d)
+__global__ void raytrace(sp_dp_t *G, unsigned long long *rejected_rays_d)
 {
     // parallel code for device/gpu
     // shared memory / per block
@@ -50,7 +50,7 @@ __global__ void raytrace(sp_dp_t *G, long *rejected_rays_d)
     curandState state;
     curand_init(123456789ULL, global_thread_id, 0, &state);
 
-    long local_rejected = 0;
+    unsigned long long local_rejected = 0;
     const sp_dp_t cdotc = CX * CX + CY * CY + CZ * CZ;
     // sp_dp_t n_mag;
     const sp_dp_t invR = 1.0 / R;
@@ -168,7 +168,7 @@ int main(int argc, char *argv[])
     int n_grid = atoi(argv[2]);
     int num_blocks = atoi(argv[3]);
     int num_threads = atoi(argv[4]);
-    long samples;
+    unsigned long long samples;
 
     // cuda timers
     cudaEvent_t start_device, stop_device;
@@ -200,9 +200,9 @@ int main(int argc, char *argv[])
     cudaMalloc((void **)&G_d, grid_size);
     cudaMemcpy(G_d, G_h, grid_size, cudaMemcpyHostToDevice);
 
-    long *rejected_rays_d;
-    cudaMalloc(&rejected_rays_d, sizeof(long));
-    cudaMemset(rejected_rays_d, 0, sizeof(long));
+    unsigned long long *rejected_rays_d;
+    cudaMalloc(&rejected_rays_d, sizeof(unsigned long long));
+    cudaMemset(rejected_rays_d, 0, sizeof(unsigned long long));
 
     // start kernel time and initiate device function
     printf("launching kernel with %d blocks and %d threads/block\n", num_blocks, num_threads);
@@ -224,16 +224,16 @@ int main(int argc, char *argv[])
     // Copy results to host
     cudaMemcpy(G_h, G_d, grid_size, cudaMemcpyDeviceToHost);
 
-    long total_rejected;
-    cudaMemcpy(&total_rejected, rejected_rays_d, sizeof(long), cudaMemcpyDeviceToHost);
+    unsigned long long total_rejected;
+    cudaMemcpy(&total_rejected, rejected_rays_d, sizeof(unsigned long long), cudaMemcpyDeviceToHost);
 
     clock_gettime(CLOCK_MONOTONIC, &end);
     double elapsed = (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) * 1e-9;
     printf("Time: %.3f seconds\n", elapsed);
 
     samples = 2 * (n_rays + total_rejected);
-    printf("Rejected rays: %ld\n", total_rejected);
-    printf("Samples: %ld\n", samples);
+    printf("Rejected rays: %llu\n", total_rejected);
+    printf("Samples: %llu\n", samples);
 
     char filename[64];
 #ifdef USE_FLOAT
